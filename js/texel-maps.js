@@ -182,7 +182,9 @@
 
   function heightField(pattern, size, seed) {
     const index = Math.max(0, Math.min(BUILDERS.length - 1, pattern | 0));
-    if (!(size >= 8 && size <= 512 && (size & (size - 1)) === 0)) throw new RangeError("map size must be a power of two from 8 to 512");
+    /* A fractional size slips past the bitwise power-of-two test and then
+       corrupts every map with dropped writes and NaNs, so reject it outright. */
+    if (!(Number.isInteger(size) && size >= 8 && size <= 512 && (size & (size - 1)) === 0)) throw new RangeError("map size must be a power of two from 8 to 512");
     return BUILDERS[index](size, seed >>> 0);
   }
 
@@ -199,6 +201,9 @@
   // Tangent-space normals, OpenGL convention (green points up the map, so +y
   // in the map is down the image and the y component is flipped).
   function normalMap(h, size, strength) {
+    /* Negative strength is legal (it mirrors the lean); only non-finite values
+       can smear NaN through the normals. */
+    strength = Number.isFinite(strength) ? strength : 0;
     const n = new Float32Array(size * size * 3);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
@@ -229,6 +234,18 @@
   // so a flat map gives 1 and a deep pit approaches 0. `depth` converts height
   // units (0 to 1) into texels.
   function aoMap(h, size, radius, directions, depth) {
+    /* Degenerate inputs would hang or divide by zero: zero directions makes
+       occ/0 = NaN, and an infinite radius or direction count loops forever.
+       The march never needs more than `size` steps, past that it revisits
+       the same wrapped texels. */
+    radius = Math.max(0, Math.min(size, Math.round(Number.isFinite(radius) ? radius : 0)));
+    /* Directions times radius times size squared is the total march work, so
+       the count also gets a ceiling: without one a huge finite value hangs the
+       tab on a synchronous multi-minute loop plus a giant direction array. */
+    const marchBudget = 16777216;
+    const dirCap = Math.max(1, Math.floor(marchBudget / Math.max(1, size * size * Math.max(radius, 1))));
+    directions = Math.max(1, Math.min(dirCap, Math.round(Number.isFinite(directions) ? directions : 1)));
+    depth = Math.max(0, Number.isFinite(depth) ? depth : 0);
     const ao = new Float32Array(size * size);
     const dirs = [];
     for (let k = 0; k < directions; k++) {
@@ -283,7 +300,19 @@
 
   function synthesize(options) {
     const o = Object.assign({}, MAP_DEFAULTS, options || {});
+    // Degenerate inputs must not produce NaN maps: zero or negative ray
+    // directions would divide by zero inside aoMap, and a negative strength or
+    // radius is meaningless. Clamp everything into its valid range.
     const size = o.size;
+    o.strength = Math.max(0, Number.isFinite(o.strength) ? o.strength : 0);
+    o.aoRadius = Math.max(0, Math.min(size, Math.round(Number.isFinite(o.aoRadius) ? o.aoRadius : 0)));
+    o.aoDirections = Math.max(1, Math.round(Number.isFinite(o.aoDirections) ? o.aoDirections : 1));
+    o.aoDepth = Math.max(0, Number.isFinite(o.aoDepth) ? o.aoDepth : 0);
+    /* Report the coerced values in options, not the raw ones: the app compares
+       options to decide whether the maps are stale, so they must describe the
+       maps that were actually built. */
+    o.pattern = Math.max(0, Math.min(BUILDERS.length - 1, o.pattern | 0));
+    o.seed = o.seed >>> 0;
     const height = heightField(o.pattern, size, o.seed);
     const normal = normalMap(height, size, o.strength);
     const ao = aoMap(height, size, o.aoRadius, o.aoDirections, o.aoDepth);
@@ -326,6 +355,9 @@
   // Bayer threshold in (0, 1) by bit interleaving, the same construction and
   // the same half-cell offset as the fragment shader: n is 2, 4 or 8.
   function bayer(x, y, n) {
+    /* Bayer needs a power of two; round up so n = 3 behaves like n = 4 rather
+       than emitting thresholds that never reach one. */
+    n = Math.max(2, 1 << Math.ceil(Math.log2(Math.max(2, Number.isFinite(n) ? n : 2))));
     const bits = Math.log2(n) | 0;
     let v = 0;
     for (let b = 0; b < bits; b++) {
@@ -350,6 +382,10 @@
   //   v = clamp(luma) + (threshold - 0.5) * spread / steps
   //   q = floor(clamp(v) * steps + 0.5)
   function quantize(value, threshold, levels, spread) {
+    value = Number.isFinite(value) ? value : 0;
+    threshold = Number.isFinite(threshold) ? threshold : 0.5;
+    levels = Math.max(2, Math.round(Number.isFinite(levels) ? levels : 2));
+    spread = Number.isFinite(spread) ? spread : 0;
     const steps = Math.max(levels - 1, 1);
     const v = clamp01(value) + ((threshold - 0.5) * spread) / steps;
     return Math.floor(clamp01(v) * steps + 0.5);
@@ -357,6 +393,8 @@
 
   // The shader's palette ramp: q in [0, 1] blends between neighbouring stops.
   function rampColor(stops, q) {
+    if (!stops || stops.length === 0) return [0, 0, 0];
+    if (stops.length === 1) return stops[0].slice(0, 3);
     const f = clamp01(q) * (stops.length - 1);
     const i = Math.max(0, Math.min(stops.length - 2, Math.floor(f)));
     const t = f - i;
@@ -366,6 +404,8 @@
   // Lambert diffuse with ambient scaled by AO, under a light at azimuth `angle`
   // (radians, the same angle as the shader's light uniform) and elevation `elev`.
   function shade(maps, angle, elev) {
+    angle = Number.isFinite(angle) ? angle : 0;
+    elev = Number.isFinite(elev) ? elev : 0;
     const { size, normal, ao } = maps;
     const lx = Math.cos(angle) * Math.cos(elev);
     const ly = Math.sin(angle) * Math.cos(elev);
@@ -381,12 +421,15 @@
   // Palette indices for a shaded map. ditherMode follows the app: 0, 1, 2 are
   // Bayer 2, 4, 8 and 3 is a scanline triangle wave with `scanPeriod` rows.
   function ditherToPalette(values, size, levels, spread, ditherMode, scanPeriod) {
+    levels = Math.max(2, Math.round(Number.isFinite(levels) ? levels : 2));
+    spread = Number.isFinite(spread) ? spread : 0;
+    ditherMode = Math.max(0, Math.min(3, Math.round(Number.isFinite(ditherMode) ? ditherMode : 0)));
     const idx = new Uint8Array(size * size);
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         let t;
         if (ditherMode >= 3) {
-          const p = Math.max(2, scanPeriod || 6);
+          const p = Math.max(2, Number.isFinite(scanPeriod) ? scanPeriod : 6);
           const ph = ((y + 0.5) / p) % 1;
           t = Math.abs(ph * 2 - 1);
         } else {
@@ -410,11 +453,16 @@
       let b;
       if (which === "normal") {
         [r, g, b] = encodeNormal(maps.normal[i * 3], maps.normal[i * 3 + 1], maps.normal[i * 3 + 2]);
-      } else if (which === "lit" && ramp) {
-        [r, g, b] = rampColor(ramp, maps.litIndex[i] / Math.max(maps.litLevels - 1, 1));
-      } else {
+      } else if (which === "lit") {
+        if (!maps.litIndex || !Number.isFinite(maps.litLevels)) throw new RangeError("the lit channel needs litIndex and litLevels from ditherToPalette");
+        const q = clamp01(maps.litIndex[i] / Math.max(maps.litLevels - 1, 1));
+        if (ramp) [r, g, b] = rampColor(ramp, q);
+        else r = g = b = Math.round(q * 255);
+      } else if (which === "height" || which === "ao" || which === "roughness") {
         const v = which === "height" ? maps.height[i] : which === "ao" ? maps.ao[i] : maps.roughness[i];
         r = g = b = Math.round(clamp01(v) * 255);
+      } else {
+        throw new RangeError("unknown map channel: " + which);
       }
       px[i * 4] = r; px[i * 4 + 1] = g; px[i * 4 + 2] = b; px[i * 4 + 3] = 255;
     }

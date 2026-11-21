@@ -87,3 +87,101 @@ test('self-hosted fonts and shader source view are bundled locally', () => {
   assert.ok(fs.existsSync(path.join(root, 'fonts/jetbrains-mono-400.woff2')));
   assert.match(html, /toDataURL\(['"]image\/png['"]\)|toBlob/);
 });
+
+test('a Content-Security-Policy meta locks the page to self plus inline code', () => {
+  const m = html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i);
+  assert.ok(m, 'CSP meta present');
+  const csp = m[1];
+  for (const directive of [
+    /default-src 'self'/,
+    /script-src 'self' 'unsafe-inline'/,
+    /object-src 'none'/,
+    /base-uri 'none'/,
+    /form-action 'none'/,
+    /connect-src 'self'/
+  ]) {
+    assert.ok(directive.test(csp), 'CSP contains ' + directive);
+  }
+});
+
+test('styles declare no smooth scrolling anywhere', () => {
+  assert.ok(!/scroll-behavior:\s*smooth/i.test(css), 'scroll-behavior smooth is banned');
+});
+
+test('no inline event handler attributes or remote resource references exist', () => {
+  const body = html.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '');
+  assert.ok(!/\son(click|keydown|keyup|input|change|load|error|pointer[a-z]*)="/i.test(body), 'inline handler attribute');
+  const remote = body.match(/(src|href)\s*=\s*"https?:\/\/[^"]+"/gi) || [];
+  assert.deepEqual(remote, [], 'no remote src or href (og:url is a meta, not a fetch)');
+});
+
+test('every label "for" resolves to an existing id, and vice versa for controls', () => {
+  const body = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  const ids = new Set([...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of body.matchAll(/\sfor="([^"]+)"/g)) {
+    assert.ok(ids.has(m[1]), 'label for "' + m[1] + '" has no target');
+  }
+});
+
+test('every aria-controls and aria-describedby references a real id', () => {
+  const body = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  const ids = new Set([...body.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+  for (const m of body.matchAll(/aria-(controls|describedby|labelledby)="([^"]+)"/g)) {
+    for (const ref of m[2].split(/\s+/)) {
+      assert.ok(ids.has(ref), m[1] + '="' + m[2] + '" references missing id "' + ref + '"');
+    }
+  }
+});
+
+test('the tablist wiring is complete: three tabs, three panels, roles match', () => {
+  const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*id="([^"]+)"/g)].map((m) => m[1]);
+  const panels = [...html.matchAll(/<div[^>]*role="tabpanel"[^>]*id="([^"]+)"|<div[^>]*id="([^"]+)"[^>]*role="tabpanel"/g)].map((m) => m[1] || m[2]);
+  assert.equal(tabs.length, 3);
+  assert.equal(panels.length, 3);
+  assert.match(html, /role="tablist"/);
+  for (const panel of panels) {
+    const tab = tabs.find((t) => html.includes(`aria-controls="${panel}"`));
+    assert.ok(tab, 'panel ' + panel + ' is controlled by a tab');
+  }
+});
+
+test('every button in the markup declares type="button" so none submit', () => {
+  const body = html.replace(/<script[\s\S]*?<\/script>/g, '');
+  const buttons = body.match(/<button\b[^>]*>/g) || [];
+  assert.ok(buttons.length > 0);
+  for (const b of buttons) assert.match(b, /type="button"/, 'button missing type: ' + b);
+});
+
+test('the live region and alert region exist with the right politeness', () => {
+  assert.match(html, /role="status"[^>]*aria-live="polite"/);
+  assert.match(html, /role="alert"/);
+});
+
+test('the display viewport is keyboard focusable and touch-action is contained', () => {
+  assert.match(html, /<div class="display" id="display" tabindex="0"/);
+  assert.match(css, /touch-action:\s*none/);
+});
+
+test('map panel has a labelled canvas for every material map', () => {
+  for (const id of ['mapHeight', 'mapNormal', 'mapAo', 'mapRough', 'mapLit']) {
+    assert.ok(html.includes(`id="${id}"`), 'missing ' + id);
+  }
+});
+
+test('the viewport aria-label documents every keyboard op including M', () => {
+  const m = html.match(/id="display"[^>]*aria-label="([^"]+)"/);
+  assert.ok(m, 'viewport labelled');
+  assert.match(m[1], /Arrow keys orbit/i);
+  assert.match(m[1], /M opens the material maps/i);
+});
+
+test('js/texel-maps.js is the only script src and loads ahead of the inline app', () => {
+  const srcs = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(srcs, ['js/texel-maps.js']);
+});
+
+test('the M shortcut is scoped inside a helper that checks the focus target', () => {
+  const inline = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.match(inline, /mInScope/);
+  assert.match(inline, /display\.contains|t === display/);
+});

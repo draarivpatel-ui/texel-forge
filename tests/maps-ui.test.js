@@ -116,6 +116,9 @@ function bootPage(hash = '', { gpu = false } = {}) {
     addEventListener(type, listener) {
       if (!documentListeners.has(type)) documentListeners.set(type, []);
       documentListeners.get(type).push(listener);
+    },
+    fire(type, event = {}) {
+      for (const listener of documentListeners.get(type) || []) listener({ preventDefault() {}, ...event });
     }
   };
   const window = {
@@ -153,6 +156,8 @@ function bootPage(hash = '', { gpu = false } = {}) {
   else assert.equal(byId.get('noticeTitle').textContent, 'WebGL 2 is not available', 'the page boots through all controls without a GPU');
   return {
     byId,
+    document,
+    nodes,
     syntheses,
     location,
     hashWrites,
@@ -407,10 +412,34 @@ test('docs: default map figures match recomputed seed-7 statistics', () => {
   for (const key of ['mp', 'ms', 'mb', 'mr']) assert.ok(readme.includes('`' + key + '`'));
 });
 
-test('page: M opens the maps tab from anywhere except text fields, and the key is shown on the tab', () => {
+test('page: M is scoped to the viewport and inspector, never page-wide (WCAG 2.1.4)', () => {
   assert.match(html, /Maps <kbd>M<\/kbd>/);
-  assert.match(inline[0], /e\.key === "m" \|\| e\.key === "M"/);
-  assert.match(inline[0], /if \(e\.ctrlKey \|\| e\.metaKey \|\| e\.altKey\) return;/);
+  const page = bootPage('');
+  const key = (target, extra = {}) => page.document.fire('keydown', { key: 'm', target, ...extra });
+  const selected = () => page.byId.get('tabMaps').attributes['aria-selected'];
+
+  /* Focus anywhere else on the page: M must do nothing. */
+  key(page.byId.get('toolsRail'));
+  assert.equal(selected(), 'false', 'M outside the viewport and inspector is inert');
+
+  /* Focus on the display viewport: M selects the maps tab. */
+  key(page.byId.get('display'));
+  assert.equal(selected(), 'true', 'M on the viewport opens the maps tab');
+
+  /* Back to another tab, then M from the inspector rail itself. */
+  page.byId.get('tabUniforms').fire('click');
+  assert.equal(selected(), 'false');
+  key(page.byId.get('inspectRail'));
+  assert.equal(selected(), 'true', 'M inside the inspector opens the maps tab');
+
+  /* Modifier combos and text fields are never shortcuts. */
+  page.byId.get('tabUniforms').fire('click');
+  key(page.byId.get('display'), { ctrlKey: true });
+  key(page.byId.get('display'), { metaKey: true });
+  assert.equal(selected(), 'false', 'Ctrl+M and Cmd+M are left to the browser');
+  const field = { tagName: 'INPUT', type: 'number' };
+  page.document.fire('keydown', { key: 'm', target: field });
+  assert.equal(selected(), 'false', 'M inside a numeric field types, it does not jump');
 });
 
 test('page: the atlas export writes all four maps plus the lit preview', () => {

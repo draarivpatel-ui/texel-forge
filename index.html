@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>TexelForge, shader and texel workstation</title>
 <meta name="description" content="A WebGL 2 signed-distance raymarcher with ordered dithering, palette quantization, an orbit camera, a live uniform inspector and PNG export.">
 <meta property="og:title" content="TexelForge, shader and texel workstation">
@@ -301,9 +302,6 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
 
 .source { margin: 0; padding: 0.75rem; overflow: auto; max-height: 100%; border-radius: var(--radius-key); background: var(--color-glass); box-shadow: inset 0 2px 5px var(--color-shadow-deep), 0 0 0 1px var(--color-glass-edge); font-family: var(--font-data); font-size: 0.6875rem; line-height: 1.5; color: var(--color-glass-ink); tab-size: 2; white-space: pre; scrollbar-color: var(--color-glass-edge) transparent; }
 .source:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
-  .skip-link { position: absolute; left: 16px; top: -60px; background: var(--color-glass); color: var(--color-glass-ink); padding: 8px 14px; border-radius: var(--radius-key); font-weight: 600; text-decoration: none; z-index: 30; }
-  .skip-link:focus, .skip-link:focus-visible { top: 10px; }
-  code, output, .mono, .readouts, .u-val, .u-num, .chip { font-variant-numeric: tabular-nums; }
 
 /* Responsive ------------------------------------------------------------------ */
 
@@ -415,7 +413,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
 
   <main class="stage" id="main-content">
     <div class="bezel">
-      <div class="display" id="display" tabindex="0" role="group" aria-label="3D viewport. Drag to orbit, scroll to zoom. Arrow keys orbit, plus and minus zoom, zero resets.">
+      <div class="display" id="display" tabindex="0" role="group" aria-label="3D viewport. Drag to orbit, scroll to zoom. Arrow keys orbit, plus and minus zoom, zero resets, M opens the material maps.">
         <canvas id="gl" aria-hidden="true"></canvas>
         <div class="chips">
           <span class="chip" id="chipGeo">Torus knot</span>
@@ -432,7 +430,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
     <p class="status" id="live" role="status" aria-live="polite">Ready.</p>
   </main>
 
-  <aside class="rail rail-inspect" aria-label="Uniform inspector">
+  <aside class="rail rail-inspect" id="inspectRail" aria-label="Uniform inspector">
     <div class="tabs" role="tablist" aria-label="Inspector views">
       <button class="tab" role="tab" id="tabUniforms" aria-controls="panelUniforms" aria-selected="true" type="button">Uniforms</button>
       <button class="tab" role="tab" id="tabSource" aria-controls="panelSource" aria-selected="false" tabindex="-1" type="button">Source</button>
@@ -803,7 +801,9 @@ void main() {
     if (!h.has("l")) S.levels = PALETTES[S.palette].levels;
     if (h.has("t")) {
       const t = parseFloat(h.get("t"));
-      if (Number.isFinite(t)) { S.time = Math.max(0, t); S.animate = false; }
+      /* A day of seconds is more than any share link needs and keeps u_time far
+         inside the precise range of a float32 trig argument. */
+      if (Number.isFinite(t)) { S.time = clamp(t, 0, 86400); S.animate = false; }
     }
     if (h.get("o") === "1") S.orbit = true;
   }
@@ -815,7 +815,7 @@ void main() {
       const h = new URLSearchParams();
       for (const [k, key, , , int] of HASH_KEYS) h.set(k, int ? String(S[key]) : S[key].toFixed(3));
       for (const [k, key] of MAP_HASH_KEYS) h.set(k, String(M[key]));
-      if (!S.animate) h.set("t", S.time.toFixed(2));
+      if (!S.animate) h.set("t", Math.min(Math.max(S.time, 0), 86400).toFixed(2));
       if (S.orbit) h.set("o", "1");
       history.replaceState(null, "", "#" + h.toString());
     }, 300);
@@ -1066,7 +1066,7 @@ void main() {
 
   function initOrbit() {
     display.addEventListener("pointerdown", (e) => {
-      display.setPointerCapture(e.pointerId);
+      try { display.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
       drag.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       drag.vx = drag.vy = 0;
       drag.lastT = performance.now();
@@ -1087,7 +1087,7 @@ void main() {
         if (drag.pinch > 0 && d > 0) S.dist = clamp(S.dist * (drag.pinch / d), 2.6, 9);
         drag.pinch = d;
       } else {
-        S.yaw -= dx * 0.007;
+        S.yaw = clamp(S.yaw - dx * 0.007, -1000, 1000);
         S.pitch = clamp(S.pitch + dy * 0.007, -1.45, 1.45);
         const now = performance.now();
         const dt = Math.max(1, now - drag.lastT) / 1000;
@@ -1100,7 +1100,14 @@ void main() {
     });
     const release = (e) => {
       drag.pointers.delete(e.pointerId);
-      if (drag.pointers.size < 2) drag.pinch = 0;
+      /* The surviving pair is a different pair: re-anchor the pinch distance
+         so the next move does not apply the stale reference as a zoom jump. */
+      if (drag.pointers.size === 2) {
+        const [a, b] = [...drag.pointers.values()];
+        drag.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+      } else {
+        drag.pinch = 0;
+      }
       if (drag.pointers.size === 0) display.classList.remove("is-dragging");
       if (performance.now() - drag.lastT > 80) drag.vx = drag.vy = 0;
     };
@@ -1116,8 +1123,8 @@ void main() {
     display.addEventListener("keydown", (e) => {
       const step = 0.08;
       const k = e.key;
-      if (k === "ArrowLeft") S.yaw += step;
-      else if (k === "ArrowRight") S.yaw -= step;
+      if (k === "ArrowLeft") S.yaw = clamp(S.yaw + step, -1000, 1000);
+      else if (k === "ArrowRight") S.yaw = clamp(S.yaw - step, -1000, 1000);
       else if (k === "ArrowUp") S.pitch = clamp(S.pitch + step, -1.45, 1.45);
       else if (k === "ArrowDown") S.pitch = clamp(S.pitch - step, -1.45, 1.45);
       else if (k === "+" || k === "=") S.dist = clamp(S.dist * 0.92, 2.6, 9);
@@ -1132,7 +1139,9 @@ void main() {
 
   /* ---------------------------------------------------------- inspector */
 
-  const GLC = WebGL2RenderingContext;
+  /* The interface object itself can be missing on browsers with no WebGL 2,
+     so read it defensively: the inspector then treats every uniform as unknown. */
+  const GLC = typeof WebGL2RenderingContext === "undefined" ? {} : WebGL2RenderingContext;
   const TYPE_NAMES = {
     [GLC.FLOAT]: "float", [GLC.FLOAT_VEC2]: "vec2", [GLC.FLOAT_VEC3]: "vec3", [GLC.FLOAT_VEC4]: "vec4",
     [GLC.INT]: "int", [GLC.FLOAT_MAT3]: "mat3", [GLC.FLOAT_MAT4]: "mat4"
@@ -1281,7 +1290,9 @@ void main() {
 
   let lastInspect = 0;
   function refreshInspector(now) {
-    if (!gl || now - lastInspect < 90) return;
+    /* prog is null while the context is lost: getUniform would return null and
+       Array.from(null) throws inside the RAF loop. */
+    if (!gl || !prog || now - lastInspect < 90) return;
     lastInspect = now;
     for (const row of rows) {
       let v;
@@ -1384,11 +1395,13 @@ void main() {
     out.width = size * scale * 5;
     out.height = size * scale;
     const ctx = out.getContext("2d");
+    if (!ctx) { say("Canvas is unavailable, so the atlas cannot be exported."); return; }
     ctx.imageSmoothingEnabled = false;
     const tile = document.createElement("canvas");
     tile.width = size;
     tile.height = size;
     const tc = tile.getContext("2d");
+    if (!tc) { say("Canvas is unavailable, so the atlas cannot be exported."); return; }
     const put = (rgba, slot) => {
       const img = tc.createImageData(size, size);
       img.data.set(rgba);
@@ -1411,7 +1424,16 @@ void main() {
   }
 
   function initMaps() {
-    if (!TM) return;
+    if (!TM) {
+      /* texel-maps.js failed to load or parse: the rest of the app still runs,
+         but the maps panel gets an honest note and dead buttons are disabled. */
+      const keys = $("#mapKeys");
+      if (keys) keys.textContent = "Material maps could not be read. Reload the page.";
+      const seedBtn = $("#mapSeedBtn"), exportBtn = $("#mapExportBtn");
+      if (seedBtn) seedBtn.disabled = true;
+      if (exportBtn) exportBtn.disabled = true;
+      return;
+    }
     buildKeys($("#mapKeys"), "mappattern", TM.PATTERNS);
     syncKeys("mappattern", M.pattern);
     $("#mapKeys").addEventListener("change", (e) => { M.pattern = clamp(Math.round(+e.target.value), 0, TM.PATTERNS.length - 1); writeHashSoon(); renderMaps(); say(TM.PATTERNS[M.pattern].name + " maps synthesized."); });
@@ -1425,13 +1447,29 @@ void main() {
     setFill(radius);
     strength.addEventListener("input", (e) => { M.strength = clamp(Math.round(+e.target.value), 1, 12); strength.value = String(M.strength); setFill(strength); $("#mapStrengthOut").textContent = String(M.strength); writeHashSoon(); renderMaps(); });
     radius.addEventListener("input", (e) => { M.radius = clamp(Math.round(+e.target.value), 2, 12); radius.value = String(M.radius); setFill(radius); $("#mapRadiusOut").textContent = M.radius + " texels"; writeHashSoon(); renderMaps(); });
-    $("#mapSeedBtn").addEventListener("click", () => { M.seed = (M.seed * 1103515245 + 12345) % 2147483647; writeHashSoon(); renderMaps(); say("New seed " + M.seed + "."); });
+    /* seed * a + c exceeds double precision for large seeds, so the step is
+       done in BigInt to stay a true LCG. */
+    $("#mapSeedBtn").addEventListener("click", () => { M.seed = Number((BigInt(M.seed) * 1103515245n + 12345n) % 2147483647n); writeHashSoon(); renderMaps(); say("New seed " + M.seed + "."); });
     $("#mapExportBtn").addEventListener("click", exportAtlas);
+    /* WCAG 2.1.4: a single character key may not act as a page-wide shortcut.
+       M opens the map panel only while the viewport or the inspector rail that
+       hosts the tab has focus, and never while a field accepts text. */
+    const inspectRail = $("#inspectRail");
+    const mInScope = (t) => {
+      if (!t) return false;
+      if (t === display || t === inspectRail) return true;
+      if (display.contains && display.contains(t)) return true;
+      if (inspectRail && inspectRail.contains && inspectRail.contains(t)) return true;
+      return false;
+    };
     document.addEventListener("keydown", (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key !== "m" && e.key !== "M") return;
       const tag = (e.target && e.target.tagName) || "";
-      if (tag === "TEXTAREA" || (tag === "INPUT" && e.target.type === "number")) return;
-      if (e.key === "m" || e.key === "M") { e.preventDefault(); selectTab(2, true); }
+      if (tag === "TEXTAREA" || tag === "INPUT") return;
+      if (!mInScope(e.target)) return;
+      e.preventDefault();
+      selectTab(2, true);
     });
   }
 
@@ -1439,18 +1477,29 @@ void main() {
 
   function exportPng() {
     if (!gl) { say("Nothing to save because the GPU context is missing."); return; }
+    if (gl.isContextLost && gl.isContextLost()) { say("The GPU context is lost. Wait for it to return, then save again."); return; }
     const btn = $("#exportBtn");
     btn.dataset.state = "busy";
     try {
       draw();
       const dpr = window.devicePixelRatio || 1;
-      let scale = Math.max(1, Math.round(S.texel * dpr));
-      scale = Math.max(1, Math.min(scale, Math.floor(4096 / Math.max(rtW, rtH))));
+      const longSide = Math.max(rtW, rtH);
+      let scale;
+      let smooth = false;
+      if (longSide > 4096) {
+        /* The backing buffer alone is past the cap, so a proportional
+           downscale is the only way to keep the promise of a bounded PNG. */
+        scale = 4096 / longSide;
+        smooth = true;
+      } else {
+        scale = Math.max(1, Math.min(Math.max(1, Math.round(S.texel * dpr)), Math.floor(4096 / longSide)));
+      }
       const out = document.createElement("canvas");
-      out.width = rtW * scale;
-      out.height = rtH * scale;
+      out.width = Math.max(1, Math.round(rtW * scale));
+      out.height = Math.max(1, Math.round(rtH * scale));
       const ctx = out.getContext("2d");
-      ctx.imageSmoothingEnabled = false;
+      if (!ctx) throw new Error("2D canvas context unavailable");
+      ctx.imageSmoothingEnabled = smooth;
       ctx.drawImage(canvas, 0, 0, out.width, out.height);
       const name = "texelforge-" + slug(GEOMETRIES[S.geometry].name) + "-" + slug(DITHERS[S.dither].name) + "-" + slug(PALETTES[S.palette].name) + ".png";
       out.toBlob((blob) => {
@@ -1483,9 +1532,9 @@ void main() {
     let active = false;
     if (S.animate) { S.time += dt; active = true; }
     if (drag.pointers.size === 0) {
-      if (S.orbit) { S.yaw -= dt * 0.35; active = true; }
+      if (S.orbit) { S.yaw = Math.max(-1000, S.yaw - dt * 0.35); active = true; }
       if (Math.abs(drag.vx) > 0.01 || Math.abs(drag.vy) > 0.01) {
-        S.yaw += drag.vx * dt;
+        S.yaw = clamp(S.yaw + drag.vx * dt, -1000, 1000);
         S.pitch = clamp(S.pitch + drag.vy * dt, -1.45, 1.45);
         const decay = Math.pow(0.03, dt);
         drag.vx *= decay; drag.vy *= decay;
@@ -1526,7 +1575,8 @@ void main() {
       $("#notice").hidden = true;
       if (initGL()) { buildInspector(); resize(); }
     });
-    new ResizeObserver(resize).observe(display);
+    if (window.ResizeObserver) new ResizeObserver(resize).observe(display);
+    window.addEventListener("resize", resize);
     resize();
     requestAnimationFrame(frame);
   }
