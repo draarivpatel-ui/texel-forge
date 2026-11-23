@@ -55,6 +55,7 @@
   --color-focus: oklch(0.5 0.19 255);
   --color-focus-glass: oklch(0.82 0.12 255);
   --color-danger: oklch(0.45 0.19 27);
+  --color-ok: oklch(0.5 0.14 150);
 
   --radius-key: 0.3125rem;
   --radius-display: 0.375rem;
@@ -354,6 +355,35 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
 .map-note { margin: 0.875rem 0 0; font-size: 0.8125rem; line-height: 1.4; color: var(--color-ink-soft); }
 .data-badge { display: inline-flex; align-items: center; gap: 0.375rem; margin-right: 0.5rem; padding: 0.0625rem 0.5rem; border-radius: 999px; box-shadow: 0 0 0 1px var(--color-edge); font-family: var(--font-data); font-size: 0.6875rem; color: var(--color-ink); white-space: nowrap; }
 .data-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--color-accent); }
+
+/* Calibration lab ----------------------------------------------------------- */
+
+.lab-table { width: 100%; margin: 0.75rem 0 0.5rem; border-collapse: collapse; font-family: var(--font-data); font-size: 0.75rem; }
+.lab-table caption { margin-bottom: 0.375rem; font-family: var(--font-ui); font-size: 0.8125rem; font-weight: 600; text-align: left; color: var(--color-ink); }
+.lab-table th { padding: 0.125rem 0.1875rem; font-size: 0.6875rem; font-weight: 600; color: var(--color-ink-soft); text-align: center; }
+.lab-table th[scope="row"] { text-align: left; font-weight: 500; }
+.lab-table td { padding: 0.125rem; }
+.lab-cell { width: 100%; min-height: 1.75rem; padding: 0.125rem 0.25rem; border: 0; border-radius: 0.25rem; background: var(--color-chassis-hi); box-shadow: 0 0 0 1px var(--color-edge-soft); font: inherit; font-variant-numeric: tabular-nums; text-align: center; cursor: pointer; transition: background-color 120ms var(--ease-out); }
+.lab-cell:hover { background: var(--color-highlight); }
+.lab-cell[data-sel="true"] { background: var(--color-accent); color: var(--color-accent-ink); box-shadow: 0 0 0 1px var(--color-accent-lo); font-weight: 600; }
+.lab-cell:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+.lab-apply { width: 100%; margin: 0.375rem 0 0.75rem; }
+.lab-viz { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 0.75rem; }
+.lab-fig { margin: 0; min-width: 0; }
+.lab-fig svg { display: block; width: 100%; height: auto; border-radius: 0.25rem; box-shadow: inset 0 1px 3px var(--color-shadow), 0 0 0 1px var(--color-edge); background: var(--color-chassis-lo); }
+.lab-fig figcaption { margin-top: 0.25rem; font-family: var(--font-data); font-size: 0.75rem; color: var(--color-ink-soft); }
+.lab-svg-cell:focus-visible, .lab-svg-step:focus-visible { outline: none; stroke: var(--color-focus); stroke-width: 2px; }
+.lab-export { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0.75rem 0 0.5rem; }
+.lab-export .btn { width: 100%; min-height: 2.25rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; }
+.lab-digest { margin: 0.5rem 0 0; font-family: var(--font-data); font-size: 0.75rem; color: var(--color-ink-soft); }
+.lab-digest code { font-size: 0.6875rem; color: var(--color-ink); overflow-wrap: anywhere; }
+.lab-status { min-height: 1rem; margin: 0.25rem 0 0; font-family: var(--font-data); font-size: 0.75rem; color: var(--color-ink); overflow-wrap: anywhere; }
+.lab-self-summary { margin: 0.5rem 0 0; font-family: var(--font-data); font-size: 0.75rem; font-weight: 500; color: var(--color-ink); }
+.lab-self { margin: 0.375rem 0 0; padding-left: 1.375rem; font-family: var(--font-data); font-size: 0.6875rem; line-height: 1.5; color: var(--color-ink-soft); }
+.lab-self li { padding: 0.0625rem 0; }
+.lab-check { font-weight: 500; }
+.lab-self li[data-ok="true"] .lab-check { color: var(--color-ok); }
+.lab-self li[data-ok="false"] .lab-check { color: var(--color-danger); }
 </style>
 </head>
 <body>
@@ -435,6 +465,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
       <button class="tab" role="tab" id="tabUniforms" aria-controls="panelUniforms" aria-selected="true" type="button">Uniforms</button>
       <button class="tab" role="tab" id="tabSource" aria-controls="panelSource" aria-selected="false" tabindex="-1" type="button">Source</button>
       <button class="tab" role="tab" id="tabMaps" aria-controls="panelMaps" aria-selected="false" tabindex="-1" type="button">Maps <kbd>M</kbd></button>
+      <button class="tab" role="tab" id="tabLab" aria-controls="panelLab" aria-selected="false" tabindex="-1" type="button">Lab</button>
     </div>
     <div class="panel" id="panelUniforms" role="tabpanel" aria-labelledby="tabUniforms">
       <p class="link-state" id="linkState">Waiting for the GPU.</p>
@@ -480,12 +511,46 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
       </dl>
       <p class="map-note"><span class="data-badge">Computed in this tab</span>Procedural maps at 64 by 64 texels. Patterns use periodic coordinates and wrap-around sampling so the maps repeat on a grid. Roughness is a heuristic from curvature and occlusion, not a measured material.</p>
     </div>
+    <div class="panel lab-panel" id="panelLab" role="tabpanel" aria-labelledby="tabLab" hidden>
+      <fieldset class="group maps-group">
+        <legend>Dither under test</legend>
+        <div class="keys keys-2" id="labDitherKeys"></div>
+      </fieldset>
+      <fieldset class="group maps-group">
+        <legend>Pattern under test</legend>
+        <div class="keys keys-2" id="labPatternKeys"></div>
+      </fieldset>
+      <table class="lab-table" id="labTable">
+        <caption>Quantization PSNR in dB across every pattern and dither at the active seed, bump and occlusion settings</caption>
+        <thead><tr id="labTableHead"></tr></thead>
+        <tbody id="labTableBody"></tbody>
+      </table>
+      <button class="btn btn-primary lab-apply" id="labApplyBtn" type="button">Apply pattern and dither</button>
+      <div class="lab-viz">
+        <figure class="lab-fig"><svg id="labBayerSvg" role="img" aria-label="Dither threshold matrix heatmap, each cell is focusable"></svg><figcaption>Threshold matrix</figcaption></figure>
+        <figure class="lab-fig"><svg id="labRampSvg" role="img" aria-label="Tone ramp transfer curve, continuous against dithered, each step is focusable"></svg><figcaption>Tone ramp transfer</figcaption></figure>
+      </div>
+      <div class="lab-export" role="group" aria-label="Calibration brief export">
+        <button class="btn" id="labJsonBtn" type="button">JSON</button>
+        <button class="btn" id="labCsvBtn" type="button">CSV</button>
+        <button class="btn" id="labMdBtn" type="button">Markdown</button>
+        <button class="btn" id="labLinkBtn" type="button">Copy share link</button>
+        <button class="btn" id="labTamperBtn" type="button">Verify then tamper</button>
+        <button class="btn" id="labSelfBtn" type="button">Run self-tests</button>
+      </div>
+      <p class="lab-digest">SHA-256 <code id="labDigest">pending</code></p>
+      <p class="lab-status" id="labStatus"></p>
+      <p class="lab-self-summary" id="labSelfSummary"></p>
+      <ol class="lab-self" id="labSelfList"></ol>
+      <p class="map-note"><span class="data-badge">Computed in this tab</span>The comparator runs the same synthesis path as the Maps tab for all four patterns and all four dither methods, then reports how faithfully each pairing quantizes the lit surface. The digest fingerprints the brief, so any edit to an exported file fails verification.</p>
+    </div>
   </aside>
 </div>
 
 <noscript>TexelForge needs JavaScript and WebGL 2.</noscript>
 
 <script src="js/texel-maps.js"></script>
+<script src="js/dither-lab.js"></script>
 <script>
 (() => {
   "use strict";
@@ -784,6 +849,9 @@ void main() {
     ["mp", "pattern", 0, 3], ["ms", "seed", 0, 2147483646],
     ["mb", "strength", 1, 12], ["mr", "radius", 2, 12]
   ];
+  const LAB_HASH_KEYS = [
+    ["ld", "dither", 0, 3], ["lp", "pattern", 0, 3], ["it", "tab", 0, 3]
+  ];
 
   function readHash() {
     const h = new URLSearchParams(location.hash.slice(1));
@@ -798,6 +866,14 @@ void main() {
       const v = Number(raw);
       if (Number.isFinite(v)) M[key] = clamp(Math.round(v), lo, hi);
     }
+    for (const [k, key, lo, hi] of LAB_HASH_KEYS) {
+      const raw = h.get(k);
+      if (raw === null || raw.trim() === "") continue;
+      const v = Number(raw);
+      /* Only fields the lab state already owns may be written: an
+         inherited or prototype key can never mint state from a link. */
+      if (Number.isFinite(v) && Object.prototype.hasOwnProperty.call(L, key)) L[key] = clamp(Math.round(v), lo, hi);
+    }
     if (!h.has("l")) S.levels = PALETTES[S.palette].levels;
     if (h.has("t")) {
       const t = parseFloat(h.get("t"));
@@ -808,16 +884,21 @@ void main() {
     if (h.get("o") === "1") S.orbit = true;
   }
 
+  function shareHashString() {
+    const h = new URLSearchParams();
+    for (const [k, key, , , int] of HASH_KEYS) h.set(k, int ? String(S[key]) : S[key].toFixed(3));
+    for (const [k, key] of MAP_HASH_KEYS) h.set(k, String(M[key]));
+    for (const [k, key] of LAB_HASH_KEYS) h.set(k, key === "tab" ? String(activeTab) : String(L[key]));
+    if (!S.animate) h.set("t", Math.min(Math.max(S.time, 0), 86400).toFixed(2));
+    if (S.orbit) h.set("o", "1");
+    return h.toString();
+  }
+
   let hashTimer = 0;
   function writeHashSoon() {
     clearTimeout(hashTimer);
     hashTimer = setTimeout(() => {
-      const h = new URLSearchParams();
-      for (const [k, key, , , int] of HASH_KEYS) h.set(k, int ? String(S[key]) : S[key].toFixed(3));
-      for (const [k, key] of MAP_HASH_KEYS) h.set(k, String(M[key]));
-      if (!S.animate) h.set("t", Math.min(Math.max(S.time, 0), 86400).toFixed(2));
-      if (S.orbit) h.set("o", "1");
-      history.replaceState(null, "", "#" + h.toString());
+      history.replaceState(null, "", "#" + shareHashString());
     }, 300);
   }
 
@@ -1011,7 +1092,7 @@ void main() {
     resize();
   }
 
-  function markChanged() { dirty = true; writeHashSoon(); if (M.maps) M.stale = true; }
+  function markChanged() { dirty = true; writeHashSoon(); if (M.maps) M.stale = true; renderLabSoon(); }
 
   function initControls() {
     buildKeys($("#geoKeys"), "geometry", GEOMETRIES);
@@ -1312,11 +1393,26 @@ void main() {
   function initTabs() {
     const tabs = [$("#tabUniforms"), $("#tabSource"), $("#tabMaps")];
     const panels = [$("#panelUniforms"), $("#panelSource"), $("#panelMaps")];
+    const labTab = $("#tabLab");
+    const labPanel = $("#panelLab");
+    if (DL && labTab && labPanel) {
+      tabs.push(labTab);
+      panels.push(labPanel);
+    } else {
+      /* The lab module is optional: without it the tab hides cleanly and
+         the arrow keys cycle the three remaining panels. */
+      if (labTab) labTab.hidden = true;
+      if (labPanel) labPanel.hidden = true;
+    }
     const n = tabs.length;
     const select = (i, focus) => {
+      i = clamp(Math.round(Number.isFinite(i) ? i : 0), 0, n - 1);
       tabs.forEach((t, j) => { t.setAttribute("aria-selected", String(i === j)); t.tabIndex = i === j ? 0 : -1; panels[j].hidden = i !== j; });
+      activeTab = i;
       if (focus) tabs[i].focus();
       if (i === 2) renderMaps();
+      if (tabs[i] === labTab) renderLab();
+      writeHashSoon();
     };
     selectTab = select;
     tabs.forEach((t, i) => {
@@ -1436,7 +1532,7 @@ void main() {
     }
     buildKeys($("#mapKeys"), "mappattern", TM.PATTERNS);
     syncKeys("mappattern", M.pattern);
-    $("#mapKeys").addEventListener("change", (e) => { M.pattern = clamp(Math.round(+e.target.value), 0, TM.PATTERNS.length - 1); writeHashSoon(); renderMaps(); say(TM.PATTERNS[M.pattern].name + " maps synthesized."); });
+    $("#mapKeys").addEventListener("change", (e) => { M.pattern = clamp(Math.round(+e.target.value), 0, TM.PATTERNS.length - 1); writeHashSoon(); renderMaps(); renderLabSoon(); say(TM.PATTERNS[M.pattern].name + " maps synthesized."); });
     const strength = $("#mapStrength");
     const radius = $("#mapRadius");
     strength.value = String(M.strength);
@@ -1445,11 +1541,11 @@ void main() {
     $("#mapRadiusOut").textContent = M.radius + " texels";
     setFill(strength);
     setFill(radius);
-    strength.addEventListener("input", (e) => { M.strength = clamp(Math.round(+e.target.value), 1, 12); strength.value = String(M.strength); setFill(strength); $("#mapStrengthOut").textContent = String(M.strength); writeHashSoon(); renderMaps(); });
-    radius.addEventListener("input", (e) => { M.radius = clamp(Math.round(+e.target.value), 2, 12); radius.value = String(M.radius); setFill(radius); $("#mapRadiusOut").textContent = M.radius + " texels"; writeHashSoon(); renderMaps(); });
+    strength.addEventListener("input", (e) => { M.strength = clamp(Math.round(+e.target.value), 1, 12); strength.value = String(M.strength); setFill(strength); $("#mapStrengthOut").textContent = String(M.strength); writeHashSoon(); renderMaps(); renderLabSoon(); });
+    radius.addEventListener("input", (e) => { M.radius = clamp(Math.round(+e.target.value), 2, 12); radius.value = String(M.radius); setFill(radius); $("#mapRadiusOut").textContent = M.radius + " texels"; writeHashSoon(); renderMaps(); renderLabSoon(); });
     /* seed * a + c exceeds double precision for large seeds, so the step is
        done in BigInt to stay a true LCG. */
-    $("#mapSeedBtn").addEventListener("click", () => { M.seed = Number((BigInt(M.seed) * 1103515245n + 12345n) % 2147483647n); writeHashSoon(); renderMaps(); say("New seed " + M.seed + "."); });
+    $("#mapSeedBtn").addEventListener("click", () => { M.seed = Number((BigInt(M.seed) * 1103515245n + 12345n) % 2147483647n); writeHashSoon(); renderMaps(); renderLabSoon(); say("New seed " + M.seed + "."); });
     $("#mapExportBtn").addEventListener("click", exportAtlas);
     /* WCAG 2.1.4: a single character key may not act as a page-wide shortcut.
        M opens the map panel only while the viewport or the inspector rail that
@@ -1471,6 +1567,279 @@ void main() {
       e.preventDefault();
       selectTab(2, true);
     });
+  }
+
+  /* ------------------------------------------------------ calibration lab */
+
+  const DL = window.DitherLab;
+  const L = { dither: 0, pattern: 0, tab: 0 };
+  let activeTab = 0;
+  let labBrief = null;
+  let labBriefKey = "";
+  let labSelfRan = false;
+  const SVGNS = "http://www.w3.org/2000/svg";
+  let labTimer = 0;
+
+  /* A lab render runs four map syntheses, so scene and map edits funnel
+     through a trailing debounce the same way hash writes do. */
+  function renderLabSoon() {
+    if (!DL) return;
+    clearTimeout(labTimer);
+    labTimer = setTimeout(() => { labTimer = 0; renderLab(); }, 80);
+  }
+
+  function clearNode(node) {
+    if (typeof node.replaceChildren === "function") { node.replaceChildren(); return; }
+    node.textContent = "";
+    if (node.children && node.children.length !== undefined) node.children.length = 0;
+  }
+
+  function svgEl(tag, props, ...kids) {
+    const node = document.createElementNS(SVGNS, tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === "text") node.textContent = v;
+      else node.setAttribute(k, v);
+    }
+    for (const kid of kids) node.append(kid);
+    return node;
+  }
+
+  function labOptions() {
+    return { seed: M.seed, strength: M.strength, aoRadius: M.radius,
+      levels: S.levels, spread: S.spread, scanPeriod: S.scan,
+      light: S.light, exposure: S.exposure, palette: S.palette, size: 64 };
+  }
+
+  function currentBrief() {
+    const key = JSON.stringify(labOptions());
+    if (!labBrief || labBriefKey !== key) {
+      labBrief = DL.brief(labOptions());
+      labBriefKey = key;
+    }
+    return labBrief;
+  }
+
+  function labFailed(text) {
+    $("#labDigest").textContent = text;
+    for (const id of ["labApplyBtn", "labJsonBtn", "labCsvBtn", "labMdBtn", "labLinkBtn", "labTamperBtn", "labSelfBtn"]) {
+      const btn = $(id);
+      if (btn) btn.disabled = true;
+    }
+  }
+
+  function renderLabTable(b) {
+    const head = $("#labTableHead");
+    const body = $("#labTableBody");
+    if (!head || !body) return;
+    clearNode(head);
+    clearNode(body);
+    head.append(el("th", { scope: "col", text: "Dither" }));
+    for (const p of TM.PATTERNS) head.append(el("th", { scope: "col", text: p.name }));
+    const cellAt = (p, d) => b.report.cells.find((c) => c.pattern === p && c.dither === d);
+    DITHERS.forEach((d, di) => {
+      const tr = el("tr");
+      tr.append(el("th", { scope: "row", text: d.name }));
+      TM.PATTERNS.forEach((p, pi) => {
+        const c = cellAt(pi, di);
+        const btn = el("button", {
+          class: "lab-cell", type: "button",
+          "data-sel": String(L.pattern === pi && L.dither === di),
+          "aria-label": p.name + " with " + d.name + ", quantization PSNR " + c.psnrDb.toFixed(1) + " dB. Select this pairing."
+        });
+        btn.textContent = c.psnrDb.toFixed(1);
+        btn.addEventListener("click", () => {
+          L.pattern = pi; L.dither = di;
+          syncKeys("labdither", L.dither);
+          syncKeys("labpattern", L.pattern);
+          writeHashSoon(); renderLab();
+          say("Comparator cell " + p.name + " with " + d.name + " selected.");
+        });
+        tr.append(el("td", {}, btn));
+      });
+      body.append(tr);
+    });
+  }
+
+  /* Heat-map cell fill: the machined light surface shading toward the
+     accent, so higher thresholds read hotter. */
+  function heatFill(t) {
+    const lo = [231, 232, 235];
+    const hi = [199, 74, 27];
+    const mix = (i) => Math.round(lo[i] + (hi[i] - lo[i]) * t);
+    return "rgb(" + mix(0) + "," + mix(1) + "," + mix(2) + ")";
+  }
+
+  function renderBayerSvg() {
+    const svg = $("#labBayerSvg");
+    if (!svg) return;
+    clearNode(svg);
+    svg.setAttribute("viewBox", "0 0 96 96");
+    const focus = { tabindex: "0", class: "lab-svg-cell" };
+    if (L.dither === 3) {
+      /* Scanline has no matrix: draw one full triangle period as stripes. */
+      const rows = Math.max(2, Math.round(S.scan));
+      const h = 96 / rows;
+      for (let y = 0; y < rows; y++) {
+        const t = DL.scanlineThreshold(y, S.scan);
+        svg.append(svgEl("rect", { ...focus, x: "0", y: String(y * h), width: "96", height: String(h),
+          fill: heatFill(t),
+          "aria-label": "Row " + y + " threshold " + t.toFixed(3) }));
+      }
+      svg.setAttribute("aria-label", "Scanline halftone threshold stripes for one period of " + rows + " rows");
+      return;
+    }
+    const n = 2 << L.dither;
+    const c = 96 / n;
+    for (let y = 0; y < n; y++) {
+      for (let x = 0; x < n; x++) {
+        const rank = DL.bayerRank(x, y, n);
+        svg.append(svgEl("rect", { ...focus, x: String(x * c), y: String(y * c), width: String(c), height: String(c),
+          fill: heatFill(DL.bayerThreshold(x, y, n)),
+          "aria-label": "Row " + y + " column " + x + " threshold rank " + rank + " of " + (n * n - 1) }));
+      }
+    }
+    svg.setAttribute("aria-label", "Bayer " + n + "x" + n + " threshold matrix, " + (n * n) + " focusable cells");
+  }
+
+  function renderRampSvg() {
+    const svg = $("#labRampSvg");
+    if (!svg) return;
+    clearNode(svg);
+    svg.setAttribute("viewBox", "0 0 160 96");
+    const ramp = DL.toneRamp({ dither: L.dither, levels: S.levels, spread: S.spread, scanPeriod: S.scan, steps: 32 });
+    const w = 160 / ramp.points.length;
+    const line = [];
+    ramp.points.forEach((p, i) => {
+      const barH = Math.max(0.5, p.dithered * 88);
+      svg.append(svgEl("rect", {
+        class: "lab-svg-step", tabindex: "0",
+        x: String(i * w + 0.5), y: String(96 - barH - 4), width: String(w - 1), height: String(barH),
+        fill: "rgb(199,74,27)", "fill-opacity": "0.75",
+        "aria-label": "Step " + i + ", input " + p.v.toFixed(3) + ", dithered mean " + p.dithered.toFixed(3)
+      }));
+      line.push((i * w + w / 2) + "," + (96 - p.continuous * 88 - 4));
+    });
+    svg.append(svgEl("polyline", { points: line.join(" "), fill: "none", stroke: "rgb(58,62,68)", "stroke-width": "1.5", "aria-hidden": "true" }));
+    svg.setAttribute("aria-label", "Tone ramp for " + DITHERS[L.dither].name + ", 32 steps, continuous line over dithered bars");
+  }
+
+  function renderLab() {
+    if (!DL || !TM) return null;
+    const panel = $("#panelLab");
+    if (!panel || panel.hidden) return null;
+    let b;
+    try { b = currentBrief(); }
+    catch (err) { labFailed("unavailable"); return null; }
+    renderLabTable(b);
+    renderBayerSvg();
+    renderRampSvg();
+    $("#labDigest").textContent = b.digest;
+    if (!labSelfRan) { labSelfRan = true; runSelfTests(); }
+    return b;
+  }
+
+  function applyLabSelection() {
+    if (!DL || !TM) return;
+    S.dither = clamp(L.dither, 0, DITHERS.length - 1);
+    M.pattern = clamp(L.pattern, 0, TM.PATTERNS.length - 1);
+    syncKeys("dither", S.dither);
+    syncKeys("mappattern", M.pattern);
+    refreshChips();
+    markChanged();
+    renderMaps();
+    renderLab();
+    say("Applied " + TM.PATTERNS[M.pattern].name + " with " + DITHERS[S.dither].name + " to the scene and maps.");
+  }
+
+  function downloadText(kind, mime) {
+    const b = currentBrief();
+    if (!b) return;
+    if (typeof Blob === "undefined" || typeof URL === "undefined" || !URL.createObjectURL) { say("File export is unavailable in this browser."); return; }
+    const text = kind === "json" ? b.json : kind === "csv" ? b.csv : b.markdown;
+    const ext = kind === "md" ? "md" : kind;
+    const name = "texelforge-calibration-" + TM.PATTERNS[L.pattern].id + "-" + DITHERS[L.dither].id + "-seed" + M.seed + "." + ext;
+    const url = URL.createObjectURL(new Blob([text], { type: mime }));
+    const a = el("a", { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    say("Saved " + name + ".");
+  }
+
+  function copyShareLink() {
+    const url = String(location.href || "").split("#")[0] + "#" + shareHashString();
+    const note = $("#labStatus");
+    const clip = typeof navigator === "undefined" ? null : navigator.clipboard;
+    if (clip && clip.writeText) {
+      clip.writeText(url).then(
+        () => { if (note) note.textContent = "Share link copied to the clipboard."; say("Share link copied."); },
+        () => { if (note) note.textContent = "Copy blocked. " + url; say("Copy was blocked by the browser."); }
+      );
+    } else {
+      if (note) note.textContent = "Share link " + url;
+      say("Share link written below the export bar.");
+    }
+  }
+
+  function runTamperDemo() {
+    const b = currentBrief();
+    if (!b) return;
+    const first = DL.verify(b.payload, b.digest);
+    const forged = JSON.parse(b.json);
+    forged.payload.cells[0].psnrDb += 1;
+    const second = DL.verify(forged, forged.sha256);
+    const msg = "Original verify " + (first.ok ? "passed" : "failed") + ", a +1 dB tamper was " + (second.ok ? "accepted" : "rejected") + ".";
+    $("#labStatus").textContent = msg;
+    say(msg);
+  }
+
+  function runSelfTests() {
+    if (!DL) return null;
+    const results = DL.selfTests();
+    const list = $("#labSelfList");
+    if (!list) return results;
+    clearNode(list);
+    let pass = 0;
+    for (const r of results) {
+      if (r.pass) pass++;
+      list.append(el("li", { "data-ok": String(r.pass) },
+        el("b", { class: "lab-check", text: r.pass ? "pass" : "FAIL" }),
+        " " + r.name + ", " + r.detail));
+    }
+    $("#labSelfSummary").textContent = pass + "/" + results.length + " self-tests passing";
+    return results;
+  }
+
+  function initLab() {
+    if (!DL) return;
+    if (!TM) {
+      labFailed("unavailable");
+      const body = $("#labTableBody");
+      if (body) body.textContent = "The calibration lab could not be read. Reload the page.";
+      return;
+    }
+    buildKeys($("#labDitherKeys"), "labdither", DITHERS);
+    buildKeys($("#labPatternKeys"), "labpattern", TM.PATTERNS);
+    syncKeys("labdither", L.dither);
+    syncKeys("labpattern", L.pattern);
+    $("#labDitherKeys").addEventListener("change", (e) => {
+      L.dither = clamp(Math.round(+e.target.value), 0, DITHERS.length - 1);
+      writeHashSoon(); renderLab();
+      say("Lab dither set to " + DITHERS[L.dither].name + ".");
+    });
+    $("#labPatternKeys").addEventListener("change", (e) => {
+      L.pattern = clamp(Math.round(+e.target.value), 0, TM.PATTERNS.length - 1);
+      writeHashSoon(); renderLab();
+      say("Lab pattern set to " + TM.PATTERNS[L.pattern].name + ".");
+    });
+    $("#labApplyBtn").addEventListener("click", applyLabSelection);
+    $("#labJsonBtn").addEventListener("click", () => downloadText("json", "application/json"));
+    $("#labCsvBtn").addEventListener("click", () => downloadText("csv", "text/csv"));
+    $("#labMdBtn").addEventListener("click", () => downloadText("md", "text/markdown"));
+    $("#labLinkBtn").addEventListener("click", copyShareLink);
+    $("#labTamperBtn").addEventListener("click", runTamperDemo);
+    $("#labSelfBtn").addEventListener("click", runSelfTests);
   }
 
   /* -------------------------------------------------------------- export */
@@ -1564,6 +1933,7 @@ void main() {
     initTabs();
     initControls();
     initMaps();
+    initLab();
     initOrbit();
     if (initGL()) buildInspector();
     canvas.addEventListener("webglcontextlost", (e) => {
@@ -1578,6 +1948,8 @@ void main() {
     if (window.ResizeObserver) new ResizeObserver(resize).observe(display);
     window.addEventListener("resize", resize);
     resize();
+    /* A hash that names a tab (it=1..3) opens it once everything is wired. */
+    if (L.tab > 0) selectTab(L.tab, false);
     requestAnimationFrame(frame);
   }
 

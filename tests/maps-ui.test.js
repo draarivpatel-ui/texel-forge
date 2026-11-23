@@ -205,12 +205,13 @@ test('page: the maps module loads before the inline script', () => {
   assert.ok(fs.existsSync(path.join(root, 'js/texel-maps.js')));
 });
 
-test('page: the inspector has three wired tabs, each controlling its own panel', () => {
-  for (const [tab, panel] of [['tabUniforms', 'panelUniforms'], ['tabSource', 'panelSource'], ['tabMaps', 'panelMaps']]) {
+test('page: the inspector has four wired tabs, each controlling its own panel', () => {
+  for (const [tab, panel] of [['tabUniforms', 'panelUniforms'], ['tabSource', 'panelSource'], ['tabMaps', 'panelMaps'], ['tabLab', 'panelLab']]) {
     assert.match(html, new RegExp(`id="${tab}" aria-controls="${panel}"`));
     assert.match(html, new RegExp(`id="${panel}" role="tabpanel" aria-labelledby="${tab}"`));
   }
   assert.match(inline[0], /const tabs = \[\$\("#tabUniforms"\), \$\("#tabSource"\), \$\("#tabMaps"\)\]/);
+  assert.match(inline[0], /tabs\.push\(labTab\);\s*panels\.push\(labPanel\)/, 'the lab tab joins the cycle when its module loads');
   assert.match(inline[0], /select\(\(i \+ 1\) % n, true\)/, 'arrow keys cycle through all tabs');
 });
 

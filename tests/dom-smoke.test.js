@@ -133,11 +133,11 @@ test('every aria-controls and aria-describedby references a real id', () => {
   }
 });
 
-test('the tablist wiring is complete: three tabs, three panels, roles match', () => {
+test('the tablist wiring is complete: four tabs, four panels, roles match', () => {
   const tabs = [...html.matchAll(/<button[^>]*role="tab"[^>]*id="([^"]+)"/g)].map((m) => m[1]);
   const panels = [...html.matchAll(/<div[^>]*role="tabpanel"[^>]*id="([^"]+)"|<div[^>]*id="([^"]+)"[^>]*role="tabpanel"/g)].map((m) => m[1] || m[2]);
-  assert.equal(tabs.length, 3);
-  assert.equal(panels.length, 3);
+  assert.equal(tabs.length, 4);
+  assert.equal(panels.length, 4);
   assert.match(html, /role="tablist"/);
   for (const panel of panels) {
     const tab = tabs.find((t) => html.includes(`aria-controls="${panel}"`));
@@ -175,9 +175,10 @@ test('the viewport aria-label documents every keyboard op including M', () => {
   assert.match(m[1], /M opens the material maps/i);
 });
 
-test('js/texel-maps.js is the only script src and loads ahead of the inline app', () => {
+test('the local modules are the only script srcs and load ahead of the inline app', () => {
   const srcs = [...html.matchAll(/<script\s+src="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(srcs, ['js/texel-maps.js']);
+  assert.deepEqual(srcs, ['js/texel-maps.js', 'js/dither-lab.js']);
+  assert.ok(fs.existsSync(path.join(root, 'js/dither-lab.js')));
 });
 
 test('the M shortcut is scoped inside a helper that checks the focus target', () => {
