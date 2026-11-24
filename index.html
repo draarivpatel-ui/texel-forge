@@ -334,7 +334,7 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
   .key, .switch, .tab, .btn { min-height: 2.75rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { transition-duration: 0.01ms !important; }
+  .btn, .tab, .key, .switch .slot, .switch .slot::after, .drag-hint, .display, .lab-cell { transition: none !important; }
 }
 
 /* Material maps -------------------------------------------------------------- */

@@ -1718,3 +1718,28 @@ test('page lab: the digest on screen matches the module digest for the same stat
   const want = DL.brief({ seed: 17, strength: 8, aoRadius: 9 }).digest;
   assert.equal(page.byId.get('labDigest').textContent, want);
 });
+
+test('scanline: negative rows follow GLSL fract and stay in range', () => {
+  for (const p of [4, 6, 8]) {
+    for (const y of [-13, -7, -1]) {
+      const t = DL.scanlineThreshold(y, p);
+      assert.ok(t >= 0 && t <= 1, `p=${p} y=${y} t=${t}`);
+      const wrapped = DL.scanlineThreshold(y + Math.ceil(Math.abs(y) / p) * p, p);
+      assert.ok(Math.abs(t - wrapped) < 1e-12, `p=${p} y=${y}`);
+    }
+  }
+});
+
+test('rampColor coerces a non-finite position to the ramp origin', () => {
+  const stops = [[10, 20, 30], [200, 210, 220]];
+  for (const q of [NaN, Infinity, -Infinity]) {
+    assert.deepEqual(T.rampColor(stops, q), stops[0]);
+  }
+});
+
+test('lab Bayer matrix construction is bounded for hostile huge sizes', () => {
+  assert.equal(DL.MAX_BAYER_N, 256);
+  const m = DL.bayerMatrix(1e9);
+  assert.equal(m.length, DL.MAX_BAYER_N);
+  assert.equal(m[0].length, DL.MAX_BAYER_N);
+});

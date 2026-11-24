@@ -896,3 +896,21 @@ test('shade treats non-finite light angles as zero instead of NaN maps', () => {
   const out = T.shade(maps, NaN, Infinity);
   for (const v of out) assert.ok(Number.isFinite(v));
 });
+
+test('bayerMatrix normalizes non-power-of-two sizes exactly like bayer', () => {
+  assert.deepEqual(T.bayerMatrix(3), T.bayerMatrix(4));
+  assert.deepEqual(T.bayerMatrix(6), T.bayerMatrix(8));
+});
+
+test('bayer matrix construction is bounded for hostile huge sizes', () => {
+  assert.equal(T.MAX_BAYER_N, 256);
+  const m = T.bayerMatrix(1e9);
+  assert.equal(m.length, T.MAX_BAYER_N);
+  assert.equal(m[0].length, T.MAX_BAYER_N);
+});
+
+test('synthesize reports the ao direction count that actually marched', () => {
+  const m = T.synthesize({ size: 8, seed: 1, aoRadius: 2, aoDirections: 1e8 });
+  assert.equal(m.options.aoDirections, 131072);
+});
+

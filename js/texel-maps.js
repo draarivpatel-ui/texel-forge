@@ -24,6 +24,24 @@
   ];
 
   const MAP_DEFAULTS = { pattern: 0, size: 64, seed: 7, strength: 4, aoRadius: 6, aoDirections: 8, aoDepth: 12 };
+  const MAX_BAYER_N = 256;
+
+  function normalizedBayerN(n) {
+    const raw = Math.max(2, Number.isFinite(n) ? n : 2);
+    const bits = Math.max(1, Math.min(8, Math.ceil(Math.log2(raw))));
+    return 1 << bits;
+  }
+
+  function positiveFract(v) {
+    const r = v % 1;
+    return r < 0 ? r + 1 : r;
+  }
+
+  function clampedAoDirections(size, radius, directions) {
+    const marchBudget = 16777216;
+    const dirCap = Math.max(1, Math.floor(marchBudget / Math.max(1, size * size * Math.max(radius, 1))));
+    return Math.max(1, Math.min(dirCap, Math.round(Number.isFinite(directions) ? directions : 1)));
+  }
 
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -242,9 +260,7 @@
     /* Directions times radius times size squared is the total march work, so
        the count also gets a ceiling: without one a huge finite value hangs the
        tab on a synchronous multi-minute loop plus a giant direction array. */
-    const marchBudget = 16777216;
-    const dirCap = Math.max(1, Math.floor(marchBudget / Math.max(1, size * size * Math.max(radius, 1))));
-    directions = Math.max(1, Math.min(dirCap, Math.round(Number.isFinite(directions) ? directions : 1)));
+    directions = clampedAoDirections(size, radius, directions);
     depth = Math.max(0, Number.isFinite(depth) ? depth : 0);
     const ao = new Float32Array(size * size);
     const dirs = [];
@@ -306,7 +322,7 @@
     const size = o.size;
     o.strength = Math.max(0, Number.isFinite(o.strength) ? o.strength : 0);
     o.aoRadius = Math.max(0, Math.min(size, Math.round(Number.isFinite(o.aoRadius) ? o.aoRadius : 0)));
-    o.aoDirections = Math.max(1, Math.round(Number.isFinite(o.aoDirections) ? o.aoDirections : 1));
+    o.aoDirections = clampedAoDirections(size, o.aoRadius, o.aoDirections);
     o.aoDepth = Math.max(0, Number.isFinite(o.aoDepth) ? o.aoDepth : 0);
     /* Report the coerced values in options, not the raw ones: the app compares
        options to decide whether the maps are stale, so they must describe the
@@ -357,7 +373,7 @@
   function bayer(x, y, n) {
     /* Bayer needs a power of two; round up so n = 3 behaves like n = 4 rather
        than emitting thresholds that never reach one. */
-    n = Math.max(2, 1 << Math.ceil(Math.log2(Math.max(2, Number.isFinite(n) ? n : 2))));
+    n = normalizedBayerN(n);
     const bits = Math.log2(n) | 0;
     let v = 0;
     for (let b = 0; b < bits; b++) {
@@ -369,6 +385,7 @@
   }
 
   function bayerMatrix(n) {
+    n = normalizedBayerN(n);
     const m = [];
     for (let y = 0; y < n; y++) {
       const row = [];
@@ -393,6 +410,7 @@
 
   // The shader's palette ramp: q in [0, 1] blends between neighbouring stops.
   function rampColor(stops, q) {
+    q = Number.isFinite(q) ? q : 0;
     if (!stops || stops.length === 0) return [0, 0, 0];
     if (stops.length === 1) return stops[0].slice(0, 3);
     const f = clamp01(q) * (stops.length - 1);
@@ -430,7 +448,7 @@
         let t;
         if (ditherMode >= 3) {
           const p = Math.max(2, Number.isFinite(scanPeriod) ? scanPeriod : 6);
-          const ph = ((y + 0.5) / p) % 1;
+          const ph = positiveFract((y + 0.5) / p);
           t = Math.abs(ph * 2 - 1);
         } else {
           t = bayer(x, y, 2 << ditherMode);
@@ -483,6 +501,7 @@
     roughnessMap,
     synthesize,
     mapStats,
+    MAX_BAYER_N,
     bayer,
     bayerMatrix,
     quantize,

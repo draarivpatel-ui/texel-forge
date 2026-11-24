@@ -42,6 +42,19 @@
   ];
   const BLOCKED_KEYS = { __proto__: true, constructor: true, prototype: true };
 
+  const MAX_BAYER_N = 256;
+
+  function normalizedBayerN(n) {
+    const raw = Math.max(2, Number.isFinite(n) ? n : 2);
+    const bits = Math.max(1, Math.min(8, Math.ceil(Math.log2(raw))));
+    return 1 << bits;
+  }
+
+  function positiveFract(v) {
+    const r = v % 1;
+    return r < 0 ? r + 1 : r;
+  }
+
   const OPT_DEFAULTS = {
     size: 64, seed: 7, strength: 4, aoRadius: 6,
     levels: 5, spread: 1, scanPeriod: 6,
@@ -158,7 +171,7 @@
   // fragment shader uses: interleave the bits of (x xor y) and y, most
   // significant pair first. Returns 0..n*n-1 for n a power of two.
   function bayerRank(x, y, n) {
-    n = Math.max(2, 1 << Math.ceil(Math.log2(Math.max(2, fin(n, 2)))));
+    n = normalizedBayerN(fin(n, NaN));
     const bits = Math.log2(n) | 0;
     x = (Math.trunc(fin(x, 0)) & (n - 1));
     y = (Math.trunc(fin(y, 0)) & (n - 1));
@@ -174,12 +187,12 @@
 
   // Threshold in (0, 1) with the shader's half-cell offset.
   function bayerThreshold(x, y, n) {
-    n = Math.max(2, 1 << Math.ceil(Math.log2(Math.max(2, fin(n, 2)))));
+    n = normalizedBayerN(fin(n, NaN));
     return (bayerRank(x, y, n) + 0.5) / (n * n);
   }
 
   function bayerMatrix(n) {
-    n = Math.max(2, 1 << Math.ceil(Math.log2(Math.max(2, fin(n, 2)))));
+    n = normalizedBayerN(fin(n, NaN));
     const rows = [];
     for (let y = 0; y < n; y++) {
       const row = [];
@@ -190,7 +203,7 @@
   }
 
   function bayerRanks(n) {
-    n = Math.max(2, 1 << Math.ceil(Math.log2(Math.max(2, fin(n, 2)))));
+    n = normalizedBayerN(fin(n, NaN));
     const rows = [];
     for (let y = 0; y < n; y++) {
       const row = [];
@@ -204,7 +217,7 @@
   // one full period every `period` rows like the shader's fract() ramp.
   function scanlineThreshold(y, period) {
     const p = Math.max(1e-6, fin(period, 6));
-    const ph = ((fin(y, 0) + 0.5) / p) % 1;
+    const ph = positiveFract((fin(y, 0) + 0.5) / p);
     return Math.abs(ph * 2 - 1);
   }
 
@@ -737,7 +750,7 @@
   }
 
   return {
-    VERSION, TOOL, DITHERS, LAB_HASH_KEYS, OPT_DEFAULTS,
+    VERSION, TOOL, DITHERS, LAB_HASH_KEYS, OPT_DEFAULTS, MAX_BAYER_N,
     utf8, sha256, sha256Hex, hex,
     bayerRank, bayerThreshold, bayerMatrix, bayerRanks,
     scanlineThreshold, thresholdSet, toneRamp,

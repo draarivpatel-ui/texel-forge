@@ -186,3 +186,9 @@ test('the M shortcut is scoped inside a helper that checks the focus target', ()
   assert.match(inline, /mInScope/);
   assert.match(inline, /display\.contains|t === display/);
 });
+
+test('reduced-motion support is intentional rather than a global transition kill', () => {
+  assert.ok(!/\*\s*,\s*\*::before,\s*\*::after\s*\{\s*transition-duration:\s*0\.01ms/.test(css), 'global 0.01ms transition kill is still present');
+  assert.match(css, /\.btn, \.tab, \.key, \.switch \.slot, \.switch \.slot::after, \.drag-hint, \.display, \.lab-cell\s*\{\s*transition:\s*none\s*!important;\s*\}/);
+});
+
