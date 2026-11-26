@@ -678,7 +678,7 @@ test('csvCell: formula triggers get a quote prefix', () => {
   assert.equal(DL.csvCell('=1+1'), "'=1+1");
   assert.equal(DL.csvCell('=CMD()'), "'=CMD()");
   assert.equal(DL.csvCell('+2'), "'+2");
-  assert.equal(DL.csvCell('-3'), "'-3");
+  assert.equal(DL.csvCell('-3'), '-3');
   assert.equal(DL.csvCell('@SUM(A1:A9)'), "'@SUM(A1:A9)");
   assert.equal(DL.csvCell('\t=1'), "'\t=1");
   assert.equal(DL.csvCell(' =x'), "' =x");
@@ -693,7 +693,7 @@ test('csvCell: commas, quotes and newlines get CSV quoting', () => {
 
 test('csvCell: numbers, null and undefined serialize without escapes', () => {
   assert.equal(DL.csvCell(0), '0');
-  assert.equal(DL.csvCell(-1.5), "'-1.5", 'negative numbers are escaped like formulas');
+  assert.equal(DL.csvCell(-1.5), '-1.5', 'plain negative numbers stay numeric');
   assert.equal(DL.csvCell(null), '');
   assert.equal(DL.csvCell(undefined), '');
 });
@@ -721,7 +721,8 @@ test('exportCSV: no data cell begins with a formula trigger', () => {
   const b = DL.brief({ seed: 7 });
   for (const row of b.csv.split('\n').slice(4, -1)) {
     for (const field of row.split(',')) {
-      assert.ok(!/^[=+\-@\t\r]/.test(field), 'unsafe cell ' + field);
+      const plainNegative = /^-(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(field);
+      assert.ok(plainNegative || !/^[=+\-@\t\r]/.test(field), 'unsafe cell ' + field);
     }
   }
 });

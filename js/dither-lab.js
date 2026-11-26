@@ -426,8 +426,11 @@
   // literal text instead of evaluating it.
   function csvCell(v) {
     let s = v === null || v === undefined ? "" : String(v);
-    if (/^[\t\r ]*[=+\-@\t\r]/.test(s)) s = "'" + s;
-    if (/[",\n]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
+    const lead = (/^[\s\p{Cf}\p{Cc}]*/u.exec(s) || [""])[0];
+    const first = s.charAt(lead.length);
+    const plainNumber = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(s.slice(lead.length));
+    if (lead.length > 0 || (first !== "" && "=+-@".indexOf(first) !== -1 && !(first === "-" && plainNumber))) s = "'" + s;
+    if (/[",\n\r]/.test(s)) s = '"' + s.replace(/"/g, '""') + '"';
     return s;
   }
 
@@ -706,9 +709,9 @@
       return [worst < 0.05, "worst material bias " + worst.toExponential(2)];
     });
     add("csv-escape", "CSV escapes formula triggers and quotes", () => {
-      const samples = ["=1+1", "+cmd", "-2", "@SUM(A1)", "\t=1", '"q"', "a,b", "line\nfeed"];
+      const samples = ["=1+1", "+cmd", "-2x", "@SUM(A1)", "\t=1", '"q"', "a,b", "line\nfeed"];
       const got = samples.map(csvCell);
-      if (got[0] !== "'=1+1" || got[1] !== "'+cmd" || got[2] !== "'-2" || got[3] !== "'@SUM(A1)") return [false, "formula prefixes unescaped"];
+      if (got[0] !== "'=1+1" || got[1] !== "'+cmd" || got[2] !== "'-2x" || got[3] !== "'@SUM(A1)") return [false, "formula prefixes unescaped"];
       if (got[4] !== "'\t=1") return [false, "tab lead unescaped"];
       if (got[5] !== '"""q"""') return [false, "quote handling " + got[5]];
       if (got[6] !== '"a,b"' || got[7] !== '"line\nfeed"') return [false, "comma or newline unquoted"];
