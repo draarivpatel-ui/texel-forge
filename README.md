@@ -75,7 +75,7 @@ Texel size is the number of CSS pixels per rendered texel. The canvas is rendere
 npm test
 ```
 
-Node 18 or newer, nothing to install. 397 tests in seven files:
+Node 18 or newer, nothing to install. 398 tests in eight files:
 
 - `tests/texel-maps.test.js` (91): determinism per seed, the analytic slope of a ramp recovered by the Sobel filter, unit normals, the OpenGL green convention on a bump, wrap-around normals matching normals computed inside a 2 by 2 tiled field, independent horizontal and vertical edge classification, exact seed-7 seam figures against an independent scan, the default seed-7 seam inequality and seed-13 cobblestone counterexample, occlusion ordering (a pit is darker than its rim, a wider radius never brightens), curvature signs, normal encoding round trips, Bayer tables against the classic 2 by 2 and 4 by 4 matrices, mean-preserving ordered dither, the palette ramp and shading.
 - `tests/app-gpu.test.js` (53): the inline script boots against a stand-in WebGL 2 context, every active uniform is located and written, geometry, dither and palette controls commit through the share hash, hostile hash values normalize, texel size drives resolution, PNG export writes through the canvas, and the no-WebGL path shows the notice instead of throwing.
