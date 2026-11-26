@@ -35,7 +35,7 @@ Matching the shader mattered too. The Bayer thresholds, the quantizer and the pa
 
 ## Accomplishments
 
-50 automated tests pass. The map statistics on screen are computed from the maps themselves, and the roughness map is labeled as a heuristic rather than a measured material.
+396 automated tests pass. The map statistics on screen are computed from the maps themselves, and the roughness map is labeled as a heuristic rather than a measured material.
 
 ## What's next
 
