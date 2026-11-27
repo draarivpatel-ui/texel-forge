@@ -38,7 +38,7 @@
   }
 
   function clampedAoDirections(size, radius, directions) {
-    const marchBudget = 16777216;
+    const marchBudget = 1048576;
     const dirCap = Math.max(1, Math.floor(marchBudget / Math.max(1, size * size * Math.max(radius, 1))));
     return Math.max(1, Math.min(dirCap, Math.round(Number.isFinite(directions) ? directions : 1)));
   }

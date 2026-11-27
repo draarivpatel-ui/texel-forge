@@ -911,6 +911,6 @@ test('bayer matrix construction is bounded for hostile huge sizes', () => {
 
 test('synthesize reports the ao direction count that actually marched', () => {
   const m = T.synthesize({ size: 8, seed: 1, aoRadius: 2, aoDirections: 1e8 });
-  assert.equal(m.options.aoDirections, 131072);
+  assert.equal(m.options.aoDirections, 8192);
 });
 
