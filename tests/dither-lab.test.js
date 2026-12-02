@@ -1221,7 +1221,7 @@ function standInGpu() {
   return gl;
 }
 
-function bootPage(hash = '', { gpu = true, lab = true } = {}) {
+function bootPage(hash = '', { gpu = true, lab = true, maps = true } = {}) {
   const nodes = [];
   const byId = new Map();
   const documentListeners = new Map();
@@ -1346,6 +1346,7 @@ function bootPage(hash = '', { gpu = true, lab = true } = {}) {
       for (const listener of winListeners.get(type) || []) listener({ preventDefault() {}, ...event });
     }
   };
+  if (!maps) window.TexelMaps = undefined;
   if (lab) window.DitherLab = DL;
   vm.runInNewContext(inline[0], {
     document,
@@ -1660,6 +1661,15 @@ test('page lab: without the module it=3 cannot leave the page in a bad state', (
   assert.equal(page.byId.get('panelMaps').hidden, false);
   page.byId.get('tabUniforms').fire('click');
   assert.equal(page.byId.get('panelUniforms').hidden, false);
+});
+
+test('page lab: a missing maps module disables dead lab controls', () => {
+  const page = bootPage('#it=3&t=4', { maps: false });
+  assert.equal(page.byId.get('labDigest').textContent, 'unavailable');
+  assert.match(page.byId.get('labTableBody').textContent, /could not be read/i);
+  for (const id of ['labApplyBtn', 'labJsonBtn', 'labCsvBtn', 'labMdBtn', 'labLinkBtn', 'labTamperBtn', 'labSelfBtn']) {
+    assert.equal(page.byId.get(id).disabled, true, id + ' disabled');
+  }
 });
 
 test('page lab: radio groups get one input per choice', () => {

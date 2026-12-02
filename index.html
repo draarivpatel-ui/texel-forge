@@ -1870,7 +1870,7 @@ void main() {
   function labFailed(text) {
     $("#labDigest").textContent = text;
     for (const id of ["labApplyBtn", "labJsonBtn", "labCsvBtn", "labMdBtn", "labLinkBtn", "labTamperBtn", "labSelfBtn"]) {
-      const btn = $(id);
+      const btn = $("#" + id);
       if (btn) btn.disabled = true;
     }
   }
