@@ -24,14 +24,12 @@ The Maps tab synthesizes tileable height, normal, ambient-occlusion, and roughne
 
 The repository documents 398 tests across eight files. Coverage includes deterministic synthesis, wrap-around normals, Bayer bit interleaving, palette purity, export digest parity, formula-safe CSV cells, hostile hash normalization, GPU uniform writes, print integrity, accessibility structure, repository hygiene, and the in-page 20-check self-test runner.
 
-## 60-second judge demo script
+## 30-second judge demo script
 
-1. Open the live demo. Drag to orbit, scroll to zoom, and switch one geometry, dither matrix, and palette so the low-bit rendering pipeline is obvious.
-2. Open Uniforms. Change levels, spread, exposure, light angle, or brushed highlight and point out that every active shader uniform is read back and editable live.
-3. Press `M` for Maps. Change the surface pattern, seed, bump strength, and occlusion radius while showing the height, normal, occlusion, roughness, and tiled lit preview.
-4. Save the map atlas, then open Lab. Pick a comparator cell and show the brightness, PSNR, seam, normal, occlusion, roughness, and palette-purity evidence.
-5. Open the threshold matrix and tone ramp, then run the 20 self-tests.
-6. Finish with Verify then tamper: the digest-stamped brief verifies before tampering and fails after it. Export JSON, CSV, or Markdown and copy the share link to show exact state restoration.
+1. Open the live demo and read the problem statement above the viewport: retro graphics artists need measurable proof, not another visual filter.
+2. Click **Run 30s Judge Demo** once. The button loads the octahedral lattice with 8x8 Bayer in Amber P3, selects the hex-tiles calibration pairing, and the live proof card reports computed PSNR, bias, seam and interior jumps, unit-normal error, palette purity, and a verified digest.
+3. Use the open Lab tab to show the same real comparator matrix, threshold model, tone ramp, and digest. Apply the pairing back to the scene and maps.
+4. Finish with Verify then tamper or the 20 self-tests if time allows, then copy the share link to prove exact state restoration.
 
 ## Machine-learning coding assistant disclosure
 

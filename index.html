@@ -280,6 +280,43 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
 
 .status { min-height: 1.25rem; margin: 0; padding: 0 0.25rem; font-family: var(--font-data); font-size: 0.75rem; color: var(--color-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* Judge proof ------------------------------------------------------------ */
+
+.judge-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(17rem, 0.85fr);
+  align-items: center;
+  gap: 0.625rem 0.875rem;
+  padding: 0.625rem 0.75rem;
+  border-radius: calc(var(--radius-display) + 0.25rem);
+  background-image: var(--grain), linear-gradient(180deg, var(--color-chassis-hi), var(--color-chassis) 60%, var(--color-chassis-lo));
+  box-shadow: inset 0 1px 0 var(--color-highlight), 0 0 0 1px var(--color-edge-soft), 0 1px 3px var(--color-shadow);
+}
+.judge-panel h2 { margin: 0 0 0.125rem; font-size: 0.9375rem; line-height: 1.2; }
+.problem-statement { margin: 0; font-size: 0.875rem; line-height: 1.35; color: var(--color-ink-soft); }
+.judge-proof {
+  min-height: 2.75rem;
+  margin: 0;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-key);
+  background: var(--color-chassis-hi);
+  box-shadow: inset 0 1px 3px var(--color-shadow), 0 0 0 1px var(--color-edge-soft);
+  font-family: var(--font-data);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-ink);
+}
+.judge-proof[data-verdict="pass"] { box-shadow: inset 0 1px 3px var(--color-shadow), 0 0 0 2px var(--color-ok); }
+.judge-proof[data-verdict="check"] { box-shadow: inset 0 1px 3px var(--color-shadow), 0 0 0 2px var(--color-danger); }
+@media (max-width: 1179px) {
+  .judge-panel { grid-template-columns: minmax(0, 1fr) auto; }
+  .judge-proof { grid-column: 1 / -1; }
+}
+@media (max-width: 719px) {
+  .judge-panel { grid-template-columns: minmax(0, 1fr); }
+  .judge-panel .btn { width: 100%; }
+}
+
 /* Inspector ------------------------------------------------------------------ */
 
 .tabs { display: flex; gap: 0.25rem; padding: 0.75rem 0; }
@@ -699,6 +736,14 @@ input[type="range"]:focus-visible { outline: 2px solid var(--color-focus); outli
   </aside>
 
   <main class="stage" id="main-content">
+    <section class="judge-panel" aria-labelledby="judgeTitle">
+      <div>
+        <h2 id="judgeTitle">Judge proof</h2>
+        <p class="problem-statement">Retro graphics artists lose hours guessing whether a low-bit look is reproducible; TexelForge computes the shader, material-map, quantization, seam, palette-purity and digest evidence that make the pipeline measurable.</p>
+      </div>
+      <button class="btn btn-primary" id="judgeDemoBtn" type="button">Run 30s Judge Demo</button>
+      <p class="judge-proof" id="judgeProof" role="status" aria-live="polite" data-verdict="idle">Press Run 30s Judge Demo to compute a live calibration proof.</p>
+    </section>
     <div class="bezel">
       <div class="display" id="display" tabindex="0" role="group" aria-label="3D viewport. Drag to orbit, scroll to zoom. Arrow keys orbit, plus and minus zoom, zero resets, M opens the material maps.">
         <canvas id="gl" aria-hidden="true"></canvas>
@@ -2099,6 +2144,82 @@ void main() {
     $("#labSelfBtn").addEventListener("click", runSelfTests);
   }
 
+  /* ---------------------------------------------------------- judge demo */
+
+  function runJudgeDemo() {
+    const btn = $("#judgeDemoBtn");
+    const proof = $("#judgeProof");
+    if (!DL || !TM) {
+      proof.dataset.verdict = "check";
+      proof.textContent = "CHECK: the calibration engine is unavailable, so no proof was computed.";
+      say("The calibration engine is unavailable.");
+      return;
+    }
+    btn.disabled = true;
+    try {
+      S.geometry = 3;
+      S.dither = 2;
+      S.palette = 1;
+      S.levels = PALETTES[S.palette].levels;
+      S.spread = 1;
+      S.exposure = 1;
+      S.light = 0.9;
+      S.brush = 0.8;
+      S.scan = 6;
+      M.pattern = 2;
+      M.seed = 17;
+      M.strength = 8;
+      M.radius = 9;
+      M.stale = true;
+      L.dither = 2;
+      L.pattern = 2;
+      syncKeys("geometry", S.geometry);
+      syncKeys("dither", S.dither);
+      syncKeys("palette", S.palette);
+      syncKeys("mappattern", M.pattern);
+      syncKeys("labdither", L.dither);
+      syncKeys("labpattern", L.pattern);
+      const strength = $("#mapStrength");
+      const radius = $("#mapRadius");
+      strength.value = String(M.strength);
+      radius.value = String(M.radius);
+      setFill(strength);
+      setFill(radius);
+      $("#mapStrengthOut").textContent = String(M.strength);
+      $("#mapRadiusOut").textContent = M.radius + " texels";
+      updatePalette();
+      refreshChips();
+      markChanged();
+
+      const b = DL.brief({ seed: M.seed, strength: M.strength, aoRadius: M.radius,
+        levels: S.levels, spread: S.spread, scanPeriod: S.scan,
+        light: S.light, exposure: S.exposure, palette: S.palette, size: 64 });
+      const cell = b.report.cells.find((c) => c.pattern === 2 && c.dither === 2);
+      const verification = DL.verify(b.payload, b.digest);
+      const seamOk = cell.seamJump <= cell.interiorJump;
+      const pass = verification.ok && cell.purity === 1 && cell.unitError < 1e-5 && seamOk;
+      proof.dataset.verdict = pass ? "pass" : "check";
+      proof.textContent = (pass ? "PASS" : "CHECK") + ": Hex tiles through Bayer 8x8, seed 17. " +
+        "PSNR " + cell.psnrDb.toFixed(1) + " dB, bias " + cell.bias.toFixed(4) +
+        ", seam " + cell.seamJump.toFixed(6) + " / interior " + cell.interiorJump.toFixed(6) +
+        ", normal error " + cell.unitError.toExponential(1) +
+        ", palette purity " + (cell.purity * 100).toFixed(1) + "%" +
+        ", digest " + b.digest.slice(0, 16) + "... " + (verification.ok ? "verified" : "rejected") + ".";
+      if (typeof document.createElementNS === "function") selectTab(3, false);
+      say("30s judge demo computed a calibration proof from the real material and dither engine.");
+    } catch (err) {
+      proof.dataset.verdict = "check";
+      proof.textContent = "CHECK: the calibration engine could not finish. " + ((err && err.message) || err);
+      say("The judge demo could not finish.");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function initJudgeDemo() {
+    $("#judgeDemoBtn").addEventListener("click", runJudgeDemo);
+  }
+
   /* -------------------------------------------------------------- export */
 
   function exportPng() {
@@ -2191,6 +2312,7 @@ void main() {
     initControls();
     initMaps();
     initLab();
+    initJudgeDemo();
     initOrbit();
     if (initGL()) buildInspector();
     canvas.addEventListener("webglcontextlost", (e) => {
