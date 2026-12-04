@@ -1,5 +1,7 @@
 # TexelForge
 
+**[Open the live demo](https://aariv.xyz/texel-forge/)**
+
 A shader and texel workstation that runs in one HTML file. It raymarches signed distance fields in a WebGL 2 fragment shader, then pushes every pixel through an ordered dither and a small color palette so the result looks like low-bit hardware.
 
 ![TexelForge workstation showing the Octahedral crystal lattice rendered with 8x8 Bayer dither in the Amber P3 palette](texel_forge_demo.png)
@@ -48,6 +50,10 @@ Seam jump is the largest sampled height step across the wrap edge. It is below t
 - **Models.** Exact bit-interleaved Bayer matrices matching the shader's `x xor y` construction for 2x2, 4x4 and 8x8, plus a 32-step tone ramp that draws the continuous transfer line over the dithered response bars. Both render as inline SVG with keyboard-focusable cells.
 - **Signed brief.** One canonical payload per option set, fingerprinted by a pure JavaScript FIPS 180-4 SHA-256. The on-page digest, the JSON export, the CSV provenance header and the Markdown footer all carry the same value, and the Verify check recomputes it and rejects any tampered copy. CSV cells that begin with a formula trigger are quote-prefixed.
 - **Self-tests.** Twenty deterministic checks run on first open and on demand: SHA-256 known answers, the Bayer permutation and shader interleave, flat-plane occlusion, Sobel ramp recovery, unit normals, palette purity across all 16 cells, CSV escaping, tamper detection and the hash round trip.
+
+## Machine-learning coding assistant disclosure
+
+A machine-learning coding assistant helped draft implementation, test, documentation, and demonstration materials. The author directed the design, reviewed the result, and remains responsible for the submitted artifact and its correctness claims.
 
 ## Run it
 
