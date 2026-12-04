@@ -8,7 +8,7 @@ A low-bit shader and texel workstation that raymarches 3D forms, quantizes them 
 
 - Live demo: https://aariv.xyz/texel-forge/
 - Source code: https://github.com/draarivpatel-ui/texel-forge
-- Social preview image: https://aariv.xyz/texel-forge/texel_forge_demo.png
+- Social preview image: https://aariv.xyz/texel-forge/docs/og-preview.png
 
 ## Problem
 
